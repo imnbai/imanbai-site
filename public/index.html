@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Imanbai: diary</title>
 <style>
-:root{--bg:#fff;--card:#f5f5f7;--ink:#1d1d1f;--muted:#86868b;--line:#e8e8ed;--accent:#0071e3;--sans:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter','Helvetica Neue',sans-serif;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+:root{--bg:#fff;--card:rgba(255,255,255,.72);--ink:#1d1d1f;--muted:#86868b;--line:#e8e8ed;--accent:#0071e3;--sans:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter','Helvetica Neue',sans-serif;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);background:#fff}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--bgw,#fff)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.5}
+body{margin:0;color:var(--ink);font-family:var(--sans);line-height:1.5}
 .wrap{max-width:600px;margin:0 auto;padding:0 20px 80px}
 header{display:flex;justify-content:space-between;align-items:center;padding:36px 0 20px}
 h1{margin:0;font-size:1.7rem;font-weight:600;letter-spacing:-.03em}
@@ -20,7 +21,7 @@ button,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .now{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media (max-width:480px){.now{grid-template-columns:1fr}}
-.card{position:relative;background:var(--card);border-radius:20px;padding:16px;display:flex;gap:14px;align-items:center;min-height:128px;cursor:pointer;transition:transform .15s}
+.card{position:relative;background:var(--card);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:20px;padding:16px;display:flex;gap:14px;align-items:center;min-height:128px;cursor:pointer;transition:transform .15s}
 .card:hover{transform:translateY(-2px)}
 .card small{display:block;color:var(--muted);font-size:.75rem;margin-bottom:2px}
 .card b{display:block;font-weight:600;letter-spacing:-.01em;line-height:1.25;overflow-wrap:anywhere}
@@ -49,7 +50,15 @@ textarea{width:100%;min-height:90px;resize:vertical;border:0;border-radius:14px;
 .entry time{display:block;margin-top:6px;color:var(--muted);font-size:.8rem}
 .empty{color:var(--muted);padding:18px 0;border-top:1px solid var(--line)}
 .del{border:0;background:none;color:#d70015;font-size:.8rem;cursor:pointer;padding:4px 0;margin-top:2px}
-dialog{border:0;border-radius:22px;padding:22px;width:min(460px,92vw);background:#fff;color:var(--ink)}
+.mk{border:0;background:none;color:var(--accent);font-size:.8rem;cursor:pointer;padding:4px 12px 4px 0;margin-top:2px}
+.subh{font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:6px 2px 8px}
+.fav{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.lbl{display:block;margin-top:12px;font-size:.8rem;color:var(--muted)}
+.sw{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.dot{width:28px;height:28px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.dot.on{border-color:var(--ink)}
+.dot.auto{width:auto;border-radius:980px;padding:0 10px;background:var(--card);font-size:.75rem;color:var(--ink)}
+dialog{--card:#f5f5f7;border:0;border-radius:22px;padding:22px;width:min(460px,92vw);background:#fff;color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.4)}
 dialog h3{margin:0;font-size:1.1rem}
 #list{max-height:58vh;overflow:auto;margin-top:14px}
@@ -80,6 +89,7 @@ input[type=file]{margin-top:4px;font-size:.85rem;max-width:100%}
   <div class="row" style="margin:0"><h3 id="hT"></h3><button class="btn" id="hX">Close</button></div>
   <div id="list"></div>
   <button class="btn main wide" id="add" hidden>Add new log</button>
+  <button class="btn wide" id="addFav" hidden>Set favorite</button>
 </dialog>
 
 <dialog id="form">
@@ -99,12 +109,13 @@ input[type=file]{margin-top:4px;font-size:.85rem;max-width:100%}
 
 <script>
 const $=s=>document.querySelector(s);
+(function(){const w=Math.floor((Date.now()/864e5+3)/7),h=(w*47)%360,h2=(h+45)%360;document.documentElement.style.setProperty('--bgw',`linear-gradient(160deg,hsl(${h} 85% 96%),hsl(${h2} 90% 91%))`)})();
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=d=>new Date(d).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
 const T={
  song:{label:'Listening',title:'Songs',f:[['t','Song title'],['a','Artist'],['c','Album cover (optional)','file']]},
  film:{label:'Watching',title:'Films',f:[['t','Film title'],['y','Year'],['n','Your one line about it'],['c','Poster (optional)','file']]},
- wish:{label:'Dreaming of',title:'Dreams',f:[['t','What did you dream of?'],['n','Why (optional)']]},
+ wish:{label:'Dreaming of',title:'Dreams',f:[['t','What did you dream of?'],['n','Why (optional)'],['h','Color (optional)','color']]},
  photo:{label:'Favorite photo',title:'Photos',f:[['c','Photo','file'],['t','Caption (optional)']]}
 };
 const ago=n=>Date.now()-864e5*n;
@@ -140,12 +151,13 @@ function delTwo(b,fn){
 function flash(m){const h=$('#nowHint');h.textContent=m;h.style.color='#d70015'}
 async function authed(){if(!pw)return false;try{return (await fetch('/api/auth',{method:'POST',headers:{'x-admin-password':pw}})).ok}catch(e){return false}}
 function grad(s){let h=0;for(const ch of String(s||'x'))h=(h*31+ch.charCodeAt(0))%360;return`linear-gradient(135deg,hsl(${h} 65% 70%),hsl(${(h+50)%360} 60% 52%))`}
+const gradH=h=>`linear-gradient(135deg,hsl(${h} 65% 70%),hsl(${(h+50)%360} 60% 52%))`;
 const bg=(img,seed)=>img?`url(${img})`:grad(seed);
 function inner(k,x,foot){
   foot=foot||'';
   if(k==='song')return`<div class="disc"><i style="background-image:${bg(x.c,x.t)}"></i></div><div><small>${T[k].label}</small><b>${esc(x.t)}</b><span>${esc(x.a)}</span>${foot}</div>`;
   if(k==='film')return`<div class="poster" style="background-image:${bg(x.c,x.t)}"></div><div><small>${T[k].label}</small><b>${esc(x.t)}${x.y?' ('+esc(x.y)+')':''}</b><p>${esc(x.n)}</p>${foot}</div>`;
-  if(k==='wish')return`<div class="blob" style="background:${grad(x.t)}"></div><div><small>${T[k].label}</small><b>${esc(x.t)}</b><span>${esc(x.n)}</span>${foot}</div>`;
+  if(k==='wish')return`<div class="blob" style="background:${x.h!=null&&x.h!==''?gradH(x.h):grad(x.t)}"></div><div><small>${T[k].label}</small><b>${esc(x.t)}</b><span>${esc(x.n)}</span>${foot}</div>`;
   return`<div class="ph" style="background-image:${bg(x.c,x.t||'photo')}"></div><div><small>${T[k].label}</small><b>${esc(x.t)||'Untitled'}</b>${foot}</div>`;
 }
 let showAll=false,cur='song';
@@ -169,20 +181,39 @@ $('#edit').onclick=async()=>{
 $('#pwGo').onclick=async()=>{pw=$('#pwd').value;if(await authed()){try{localStorage.setItem('diary-pw',pw)}catch(e){}$('#pw').close();setEdit(true)}else{pw='';$('#pwErr').textContent='Wrong password.'}};
 $('#pwX').onclick=()=>$('#pw').close();
 $('#post').onclick=async()=>{const v=$('#tx').value.trim();if(!v)return;S.posts.unshift({t:v,d:Date.now()});$('#tx').value='';draw();if(!await persist())flash('Could not save. Check your connection or password.')};
+function favHTML(k){
+  if(k!=='song'&&k!=='film')return '';
+  const f=(S.fav||{})[k],ed=document.body.classList.contains('edit');
+  if(!f&&!ed)return '';
+  const head='<div class="subh">All-time favorite</div>';
+  const body=f?`<div class="card mini fav">${inner(k,f,ed?'<button class="del" id="favDel">Remove</button>':'')}</div>`:'<div class="empty" style="border:0;padding:4px 0 12px">Not set yet. Use "Set favorite" below, or "Make favorite" on a log.</div>';
+  return head+body+(S.logs[k].length>1?'<div class="subh">Earlier logs</div>':'');
+}
 function openHist(k){
   cur=k;$('#hT').textContent=T[k].title;
-  const ed=document.body.classList.contains('edit');
-  $('#list').innerHTML=S.logs[k].map((x,i)=>`<div class="card mini">${inner(k,x,`<time>${fmt(x.d)}${i===0?' · Current':''}</time>${ed?`<button class="del" data-i="${i}">Delete</button>`:''}`)}</div>`).join('')||'<div class="empty">No logs yet.</div>';
-  document.querySelectorAll('#list .del').forEach(b=>b.onclick=()=>delTwo(b,async()=>{const i=+b.dataset.i,rm=S.logs[k].splice(i,1)[0];draw();if(!(await persist())){S.logs[k].splice(i,0,rm);draw();flash('Could not delete. Check your connection.')}openHist(k)}));
-  $('#add').hidden=!document.body.classList.contains('edit');
+  const ed=document.body.classList.contains('edit'),fv=k==='song'||k==='film';
+  const row=(x,i)=>`<div class="card mini">${inner(k,x,`<time>${fmt(x.d)}${i===0?' · Current':''}</time>${ed?`${fv?`<button class="mk" data-i="${i}">Make favorite</button>`:''}<button class="del" data-i="${i}">Delete</button>`:''}`)}</div>`;
+  const all=S.logs[k].map(row);
+  $('#list').innerHTML=all.length?(all[0]+favHTML(k)+all.slice(1).join('')):(favHTML(k)+'<div class="empty">No logs yet.</div>');
+  document.querySelectorAll('#list .del[data-i]').forEach(b=>b.onclick=()=>delTwo(b,async()=>{const i=+b.dataset.i,rm=S.logs[k].splice(i,1)[0];draw();if(!(await persist())){S.logs[k].splice(i,0,rm);draw();flash('Could not delete. Check your connection.')}openHist(k)}));
+  document.querySelectorAll('#list .mk').forEach(b=>b.onclick=async()=>{const x=S.logs[k][+b.dataset.i];S.fav=S.fav||{};const old=S.fav[k]||null;S.fav[k]=Object.assign({},x);if(!(await persist())){S.fav[k]=old;flash('Could not save. Check your connection.')}openHist(k)});
+  const fd=$('#favDel');if(fd)fd.onclick=async()=>{const old=S.fav[k];S.fav[k]=null;if(!(await persist())){S.fav[k]=old;flash('Could not save. Check your connection.')}openHist(k)};
+  $('#add').hidden=!ed;$('#addFav').hidden=!(ed&&fv);
   if(!$('#hist').open)$('#hist').showModal();
 }
 $('#hX').onclick=()=>$('#hist').close();
-$('#add').onclick=()=>{
-  $('#hist').close();$('#fTt').textContent='New log: '+T[cur].title.toLowerCase();$('#err').textContent='';
-  $('#ff').innerHTML=T[cur].f.map(([id,lab,ty])=>`<label>${lab}<input id="in_${id}" ${ty==='file'?'type="file" accept="image/*"':'type="text" maxlength="90"'}></label>`).join('');
+let formMode='log';
+function openForm(mode){
+  formMode=mode;$('#hist').close();
+  $('#fTt').textContent=(mode==='fav'?'Set favorite: ':'New log: ')+T[cur].title.toLowerCase();$('#err').textContent='';
+  $('#ff').innerHTML=T[cur].f.map(([id,lab,ty])=>ty==='color'
+    ?`<div class="lbl">${lab}<div class="sw" id="in_${id}" data-h="">${[210,265,330,10,35,150,185].map(h=>`<button type="button" class="dot" data-h="${h}" aria-label="Color ${h}" style="background:${gradH(h)}"></button>`).join('')}<button type="button" class="dot auto on" data-h="" aria-label="Automatic color">Auto</button></div></div>`
+    :`<label>${lab}<input id="in_${id}" ${ty==='file'?'type="file" accept="image/*"':'type="text" maxlength="90"'}></label>`).join('');
+  document.querySelectorAll('#ff .dot').forEach(d=>d.onclick=()=>{const w=d.parentNode;w.dataset.h=d.dataset.h;w.querySelectorAll('.dot').forEach(x=>x.classList.toggle('on',x===d))});
   $('#form').showModal();
-};
+}
+$('#add').onclick=()=>openForm('log');
+$('#addFav').onclick=()=>openForm('fav');
 $('#fX').onclick=()=>$('#form').close();
 function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 function loadImg(b){return new Promise(r=>{const im=new Image(),u=URL.createObjectURL(b);im.onload=()=>r({im,u});im.onerror=()=>{URL.revokeObjectURL(u);r(null)};im.src=u})}
@@ -203,9 +234,19 @@ async function small(file,max){
 }
 $('#fS').onclick=async()=>{
   const o={d:Date.now()};
-  for(const [id,,ty] of T[cur].f){const el=$('#in_'+id);o[id]=ty==='file'?await small(el.files[0],cur==='photo'?800:420):el.value.trim()}
+  for(const [id,,ty] of T[cur].f){
+    const el=$('#in_'+id);
+    if(ty==='file')o[id]=await small(el.files[0],cur==='photo'?800:420);
+    else if(ty==='color')o[id]=el.dataset.h===''?null:+el.dataset.h;
+    else o[id]=el.value.trim();
+  }
   if(cur==='photo'&&!o.c){$('#err').textContent=$('#in_c').files[0]?'Could not read this photo. Try a JPG or PNG.':'Please choose a photo.';return}
   if(cur!=='photo'&&!o.t){$('#err').textContent='Please fill in the first field.';return}
+  if(formMode==='fav'){
+    S.fav=S.fav||{};const old=S.fav[cur]||null;S.fav[cur]=o;
+    if(!(await persist())){S.fav[cur]=old;$('#err').textContent='Could not save. Check your connection and try again.';return}
+    $('#form').close();openHist(cur);return;
+  }
   S.logs[cur].unshift(o);
   draw();
   if(!(await persist())){S.logs[cur].shift();draw();$('#err').textContent='Could not save. Check your connection and try again.';return}
