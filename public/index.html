@@ -48,6 +48,7 @@ textarea{width:100%;min-height:90px;resize:vertical;border:0;border-radius:14px;
 .entry p{margin:0;white-space:pre-wrap;font-size:1.05rem}
 .entry time{display:block;margin-top:6px;color:var(--muted);font-size:.8rem}
 .empty{color:var(--muted);padding:18px 0;border-top:1px solid var(--line)}
+.del{border:0;background:none;color:#d70015;font-size:.8rem;cursor:pointer;padding:4px 0;margin-top:2px}
 dialog{border:0;border-radius:22px;padding:22px;width:min(460px,92vw);background:#fff;color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.4)}
 dialog h3{margin:0;font-size:1.1rem}
@@ -131,6 +132,11 @@ async function persist(){
   if(!server){try{localStorage.setItem('diary-v2',JSON.stringify(S));return true}catch(e){return false}}
   try{const r=await fetch('/api/data',{method:'POST',headers:{'content-type':'application/json','x-admin-password':pw},body:JSON.stringify(S)});return r.ok}catch(e){return false}
 }
+function delTwo(b,fn){
+  if(b.dataset.arm){fn();return}
+  b.dataset.arm='1';b.textContent='Tap again to delete';
+  setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='Delete'}},3000);
+}
 function flash(m){const h=$('#nowHint');h.textContent=m;h.style.color='#d70015'}
 async function authed(){if(!pw)return false;try{return (await fetch('/api/auth',{method:'POST',headers:{'x-admin-password':pw}})).ok}catch(e){return false}}
 function grad(s){let h=0;for(const ch of String(s||'x'))h=(h*31+ch.charCodeAt(0))%360;return`linear-gradient(135deg,hsl(${h} 65% 70%),hsl(${(h+50)%360} 60% 52%))`}
@@ -147,12 +153,14 @@ function draw(){
   $('#now').innerHTML=Object.keys(T).map(k=>`<div class="card" role="button" tabindex="0" data-k="${k}">${inner(k,S.logs[k][0]||{t:'Nothing yet'})}</div>`).join('');
   document.querySelectorAll('#now .card').forEach(el=>{el.onclick=()=>openHist(el.dataset.k);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openHist(el.dataset.k)}}});
   const p=showAll?S.posts:S.posts.slice(0,3);
-  $('#feed').innerHTML=p.length?p.map(x=>`<article class="entry"><p>${esc(x.t)}</p><time>${fmt(x.d)}</time></article>`).join(''):'<div class="empty">No entries yet. Turn on Edit mode to write the first one.</div>';
+  const ed=document.body.classList.contains('edit');
+  $('#feed').innerHTML=p.length?p.map((x,i)=>`<article class="entry"><p>${esc(x.t)}</p><time>${fmt(x.d)}</time>${ed?`<button class="del" data-p="${i}">Delete</button>`:''}</article>`).join(''):'<div class="empty">No entries yet. Turn on Edit mode to write the first one.</div>';
+  document.querySelectorAll('#feed .del').forEach(b=>b.onclick=()=>delTwo(b,async()=>{const i=+b.dataset.p,rm=S.posts.splice(i,1)[0];draw();if(!(await persist())){S.posts.splice(i,0,rm);draw();flash('Could not delete. Check your connection.')}}));
   $('#more').hidden=S.posts.length<=3;
   $('#more').textContent=showAll?'Show less':'Show '+(S.posts.length-3)+' older entries';
 }
 $('#more').onclick=()=>{showAll=!showAll;draw()};
-function setEdit(on){document.body.classList.toggle('edit',on);$('#composer').hidden=!on;$('#edit').textContent=on?'Done':'Edit mode';const h=$('#nowHint');h.style.color='';h.textContent=on?'Tap a card, then "Add new log" to update it.':'Tap any card to see its past logs.'}
+function setEdit(on){document.body.classList.toggle('edit',on);draw();$('#composer').hidden=!on;$('#edit').textContent=on?'Done':'Edit mode';const h=$('#nowHint');h.style.color='';h.textContent=on?'Tap a card, then "Add new log" to update it.':'Tap any card to see its past logs.'}
 $('#edit').onclick=async()=>{
   const on=!document.body.classList.contains('edit');
   if(on&&server&&!(await authed())){$('#pwErr').textContent='';$('#pwd').value='';$('#pw').showModal();return}
@@ -163,9 +171,11 @@ $('#pwX').onclick=()=>$('#pw').close();
 $('#post').onclick=async()=>{const v=$('#tx').value.trim();if(!v)return;S.posts.unshift({t:v,d:Date.now()});$('#tx').value='';draw();if(!await persist())flash('Could not save. Check your connection or password.')};
 function openHist(k){
   cur=k;$('#hT').textContent=T[k].title;
-  $('#list').innerHTML=S.logs[k].map((x,i)=>`<div class="card mini">${inner(k,x,`<time>${fmt(x.d)}${i===0?' · Current':''}</time>`)}</div>`).join('')||'<div class="empty">No logs yet.</div>';
+  const ed=document.body.classList.contains('edit');
+  $('#list').innerHTML=S.logs[k].map((x,i)=>`<div class="card mini">${inner(k,x,`<time>${fmt(x.d)}${i===0?' · Current':''}</time>${ed?`<button class="del" data-i="${i}">Delete</button>`:''}`)}</div>`).join('')||'<div class="empty">No logs yet.</div>';
+  document.querySelectorAll('#list .del').forEach(b=>b.onclick=()=>delTwo(b,async()=>{const i=+b.dataset.i,rm=S.logs[k].splice(i,1)[0];draw();if(!(await persist())){S.logs[k].splice(i,0,rm);draw();flash('Could not delete. Check your connection.')}openHist(k)}));
   $('#add').hidden=!document.body.classList.contains('edit');
-  $('#hist').showModal();
+  if(!$('#hist').open)$('#hist').showModal();
 }
 $('#hX').onclick=()=>$('#hist').close();
 $('#add').onclick=()=>{
