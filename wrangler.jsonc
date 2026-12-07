@@ -5,8 +5,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    ""run_worker_first": true": ["/api/*"]
-  },
+"run_worker_first": true  },
   "kv_namespaces": [
     { "binding": "DIARY", "id": "eb45044a78f34f5594441eec061491cf" }
   ]
