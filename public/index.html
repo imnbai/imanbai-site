@@ -83,6 +83,11 @@ input[type=file]{margin-top:4px;font-size:.85rem;max-width:100%}
 </div>
 <div id="feed"></div>
 <button class="btn wide" id="more" hidden></button>
+<div id="vis" hidden>
+  <h2>Visitors</h2>
+  <div class="row" style="margin:0 0 6px"><span class="hint">Who entered with the code</span><button class="btn" id="visClr">Delete log</button></div>
+  <div id="visList"></div>
+</div>
 </div>
 
 <dialog id="hist">
@@ -172,7 +177,7 @@ function draw(){
   $('#more').textContent=showAll?'Show less':'Show '+(S.posts.length-3)+' older entries';
 }
 $('#more').onclick=()=>{showAll=!showAll;draw()};
-function setEdit(on){document.body.classList.toggle('edit',on);draw();$('#composer').hidden=!on;$('#edit').textContent=on?'Done':'Edit mode';const h=$('#nowHint');h.style.color='';h.textContent=on?'Tap a card, then "Add new log" to update it.':'Tap any card to see its past logs.'}
+function setEdit(on){document.body.classList.toggle('edit',on);draw();$('#vis').hidden=!(on&&server);if(on&&server)loadVis();$('#composer').hidden=!on;$('#edit').textContent=on?'Done':'Edit mode';const h=$('#nowHint');h.style.color='';h.textContent=on?'Tap a card, then "Add new log" to update it.':'Tap any card to see its past logs.'}
 $('#edit').onclick=async()=>{
   const on=!document.body.classList.contains('edit');
   if(on&&server&&!(await authed())){$('#pwErr').textContent='';$('#pwd').value='';$('#pw').showModal();return}
@@ -252,6 +257,18 @@ $('#fS').onclick=async()=>{
   if(!(await persist())){S.logs[cur].shift();draw();$('#err').textContent='Could not save. Check your connection and try again.';return}
   $('#form').close();
 };
+function flag(c){return c&&c.length===2?String.fromCodePoint(...[...c.toUpperCase()].map(ch=>127397+ch.charCodeAt(0))):'\u{1F310}'}
+function cname(c){try{return new Intl.DisplayNames(['en'],{type:'region'}).of(c)}catch(e){return c}}
+async function loadVis(){
+  $('#visList').innerHTML='<div class="empty">Loading...</div>';
+  try{
+    const r=await fetch('/api/log',{headers:{'x-admin-password':pw},cache:'no-store'});
+    if(!r.ok)throw 0;
+    const L=await r.json();
+    $('#visList').innerHTML=L.length?L.map(x=>`<div class="entry"><p>${flag(x.c)} ${esc(x.c?cname(x.c):'Unknown country')}${x.city?', '+esc(x.city):''}</p><time>${new Date(x.t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})} \u00b7 ${esc(x.d)} \u00b7 <b style="color:${x.r==='in'?'#1a7f37':'#d70015'}">${x.r==='in'?'entered':'blocked after 5 wrong tries'}</b> \u00b7 visitor ${esc(x.w)}</time></div>`).join(''):'<div class="empty">No one has entered since logging started.</div>';
+  }catch(e){$('#visList').innerHTML='<div class="empty">Could not load the log.</div>'}
+}
+$('#visClr').onclick=function(){delTwo(this,async()=>{try{await fetch('/api/log',{method:'DELETE',headers:{'x-admin-password':pw}})}catch(e){}loadVis()})};
 load();
 </script>
 </body>
