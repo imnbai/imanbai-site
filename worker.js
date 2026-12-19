@@ -28,7 +28,7 @@ async function adminOk(request, env) {
   return false;
 }
 
-async function handleGate(request, env) {
+async function handleGate(request, env, ctx) {
   const ip = request.headers.get('cf-connecting-ip') || 'unknown';
   const key = 'rl:' + ip;
   const tries = parseInt((await env.DIARY.get(key)) || '0', 10);
@@ -37,12 +37,29 @@ async function handleGate(request, env) {
   try { code = String((await request.json()).code || ''); } catch (e) {}
   if (/^[0-9]{6}$/.test(code) && same(code, String(env.VISITOR_CODE))) {
     const res = json({ ok: true });
+    ctx.waitUntil(addLog(env, request, 'in'));
     res.headers.append('set-cookie', 'gate=' + (await token(env)) + '; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax');
     return res;
   }
   await env.DIARY.put(key, String(tries + 1), { expirationTtl: 900 });
+  if (tries + 1 >= 5) ctx.waitUntil(addLog(env, request, 'blocked'));
   await sleep(600);
   return json({ error: 'wrong' }, 401);
+}
+
+async function addLog(env, request, result) {
+  try {
+    const cf = request.cf || {};
+    const ip = request.headers.get('cf-connecting-ip') || '';
+    const who = (await sha('v:' + ip + ':' + env.VISITOR_CODE)).slice(0, 6);
+    const ua = request.headers.get('user-agent') || '';
+    const dev = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Other device';
+    const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+    let list = [];
+    try { list = JSON.parse((await env.DIARY.get('log')) || '[]'); } catch (e) {}
+    list.unshift({ t: Date.now(), r: result, c: cf.country || '', city: cf.city || '', d: dev + (br ? ' \u00b7 ' + br : ''), w: who });
+    await env.DIARY.put('log', JSON.stringify(list.slice(0, 200)));
+  } catch (e) {}
 }
 
 const GATE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Enter code</title>
@@ -108,18 +125,25 @@ addEventListener('keydown',function(e){if(e.key.length===1&&e.key>='0'&&e.key<='
 </script></body></html>`;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     // Gate is active only when VISITOR_CODE is set.
     if (env.VISITOR_CODE && env.DIARY) {
-      if (url.pathname === '/api/gate' && request.method === 'POST') return handleGate(request, env);
+      if (url.pathname === '/api/gate' && request.method === 'POST') return handleGate(request, env, ctx);
       const ok = same(cookie(request, 'gate'), await token(env));
       if (!ok) {
         const wantsPage = (request.headers.get('accept') || '').includes('text/html');
         if (!wantsPage) return json({ error: 'locked' }, 401);
         return new Response(GATE, { status: 401, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
       }
+    }
+
+    if (url.pathname === '/api/log' && env.DIARY) {
+      if (!(await adminOk(request, env))) return json({ error: 'unauthorized' }, 401);
+      if (request.method === 'DELETE') { await env.DIARY.delete('log'); return json({ ok: true }); }
+      const v = await env.DIARY.get('log');
+      return new Response(v || '[]', { headers: JSON_HEADERS });
     }
 
     if (url.pathname === '/api/data') {
